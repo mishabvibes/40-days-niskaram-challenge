@@ -3,31 +3,34 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Bell, Phone, Share } from "./icons";
 
 type InstallEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
-let installEvent: InstallEvent | null = null;
-const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((l) => l());
+declare global { interface Window { __install?: InstallEvent | null } }
 
 export function ServiceWorker() {
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(console.error);
-    const ready = (e: Event) => { e.preventDefault(); installEvent = e as InstallEvent; notify(); };
-    const done = () => { installEvent = null; notify(); };
-    window.addEventListener("beforeinstallprompt", ready);
-    window.addEventListener("appinstalled", done);
-    return () => {
-      window.removeEventListener("beforeinstallprompt", ready);
-      window.removeEventListener("appinstalled", done);
-    };
   }, []);
   return null;
 }
 
-const useInstallEvent = () =>
-  useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => installEvent, () => null);
+export const useInstallEvent = () =>
+  useSyncExternalStore(
+    (l) => { window.addEventListener("install-change", l); return () => window.removeEventListener("install-change", l); },
+    () => window.__install ?? null,
+    () => null,
+  );
 
-const isStandalone = () =>
+/** Opens the browser's own install dialog. The event works only once. */
+export async function runInstall(event: InstallEvent) {
+  await event.prompt();
+  const { outcome } = await event.userChoice;
+  window.__install = null;
+  window.dispatchEvent(new Event("install-change"));
+  return outcome === "accepted";
+}
+
+export const isStandalone = () =>
   matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+export const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 function keyBytes(base64: string) {
   const raw = atob((base64 + "=".repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
@@ -112,7 +115,7 @@ export function SetupCard({ compact = false, studentId }: { compact?: boolean; s
         <div className="space-y-2">
           <h2 className="flex items-center gap-2 text-lg font-bold"><Phone /> ഫോണിൽ ആപ്പ് ആക്കൂ</h2>
           {install ? (
-            <button className="btn-main w-full" onClick={async () => { await install.prompt(); installEvent = null; notify(); }}>ഇൻസ്റ്റാൾ ചെയ്യൂ</button>
+            <button className="btn-main w-full" onClick={() => runInstall(install).catch(console.error)}>ഇൻസ്റ്റാൾ ചെയ്യൂ</button>
           ) : env.ios ? (
             <ol className="list-decimal space-y-1 pl-6">
               <li>Safari-യിൽ താഴെയുള്ള <Share className="inline size-5 align-text-bottom" /> <b>Share</b> അമർത്തൂ</li>

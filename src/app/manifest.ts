@@ -13,6 +13,8 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: "portrait",
     background_color: "#07402f",
     theme_color: "#07402f",
+    // lets the site tell that its own app is already on the phone
+    related_applications: [{ platform: "webapp", url: "https://niskaram40.vercel.app/manifest.webmanifest" }],
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png" },

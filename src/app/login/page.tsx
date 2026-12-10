@@ -1,6 +1,8 @@
 import Image from "next/image";
+import { InstallPopup } from "@/components/install-popup";
 import { ClassCode, PickName } from "@/components/login";
 import { hasClassAccess } from "@/lib/auth";
+import { getSettings } from "@/lib/data";
 import { db } from "@/lib/db";
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
@@ -19,6 +21,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       </header>
       <div className="kasavu" />
       <div className="p-4 pt-6">{allowed ? <PickName students={students} /> : <ClassCode code={code} />}</div>
+      {allowed && <InstallPopup classCode={(await getSettings()).classCode} />}
     </main>
   );
 }

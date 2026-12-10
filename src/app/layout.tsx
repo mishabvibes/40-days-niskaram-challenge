@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Amiri, Anek_Malayalam } from "next/font/google";
+import { CAPTURE_INSTALL } from "@/lib/install";
 import { ServiceWorker } from "@/components/pwa";
 import "./globals.css";
 
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ml" className={`${body.variable} ${amiri.variable}`}>
       <body className="min-h-dvh antialiased">
+        <script dangerouslySetInnerHTML={{ __html: CAPTURE_INSTALL }} />
         {children}
         <ServiceWorker />
       </body>

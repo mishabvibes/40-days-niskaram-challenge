@@ -36,7 +36,7 @@ export default async function MorePage() {
         <section className="card">
           <h2 className="text-lg font-bold">പോയിന്റ് എങ്ങനെ?</h2>
           <ul className="mt-2 space-y-1">
-            <li>സമയത്ത് നിസ്കരിച്ചാൽ <b>10</b></li>
+            <li>സമയത്ത് (അദാഅ്) നിസ്കരിച്ചാൽ <b>10</b></li>
             <li>ഖളാ വീട്ടിയാൽ <b>5</b></li>
             <li>അഞ്ചും സമയത്ത് ആയാൽ <b>10</b> കൂടുതൽ</li>
           </ul>

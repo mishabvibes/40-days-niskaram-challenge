@@ -26,7 +26,7 @@ export const PRAYER_ML: Record<Prayer, string> = {
 };
 
 export const STATUS_ML: Record<Status, { label: string; short: string; hint: string }> = {
-  ontime: { label: "സമയത്ത് നിസ്കരിച്ചു", short: "സമയത്ത്", hint: "സമയത്തിനുള്ളിൽ തന്നെ" },
+  ontime: { label: "സമയത്ത് നിസ്കരിച്ചു", short: "അദാഅ്", hint: "സമയത്തിനുള്ളിൽ തന്നെ" },
   qada: { label: "ഖളാ വീട്ടി", short: "ഖളാ", hint: "സമയം കഴിഞ്ഞ് നിസ്കരിച്ചു" },
   missed: { label: "നിസ്കരിച്ചിട്ടില്ല", short: "ഇല്ല", hint: "ഖളാ വീട്ടിയാൽ പിന്നീട് മാറ്റാം" },
   excused: { label: "ഇളവ് ഉണ്ട്", short: "ഇളവ്", hint: "നിസ്കാരം നിർബന്ധമില്ലാത്ത സമയം" },

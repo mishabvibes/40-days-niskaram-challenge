@@ -8,8 +8,8 @@ export default async function StudentLayout({ children }: { children: React.Reac
   const { showLeaderboard, classCode } = await getSettings();
   return (
     <>
-      <main className="mx-auto max-w-md pb-28">{children}</main>
       <InstallPopup classCode={classCode} />
+      <main className="mx-auto max-w-md pb-28">{children}</main>
       <BottomNav leaderboard={showLeaderboard} />
     </>
   );

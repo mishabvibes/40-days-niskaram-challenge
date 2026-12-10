@@ -15,13 +15,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
     : [];
   return (
     <main className="mx-auto max-w-md pb-10">
+      {allowed && <InstallPopup classCode={(await getSettings()).classCode} />}
       <header className="bg-forest px-5 pb-6 pt-[max(1.5rem,env(safe-area-inset-top))] text-center text-white">
         <Image src="/icon-192.png" alt="" width={72} height={72} className="mx-auto rounded-2xl" priority />
         <h1 className="mt-2 text-3xl font-extrabold">40 ദിവസം നിസ്കാര ചലഞ്ച്</h1>
       </header>
       <div className="kasavu" />
       <div className="p-4 pt-6">{allowed ? <PickName students={students} /> : <ClassCode code={code} />}</div>
-      {allowed && <InstallPopup classCode={(await getSettings()).classCode} />}
     </main>
   );
 }

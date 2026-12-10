@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { Share } from "./icons";
+import { Phone, Share } from "./icons";
 import { isIos, isStandalone, runInstall, useInstallEvent } from "./pwa";
 
 const LATER = "install-later";
@@ -13,12 +13,17 @@ type Mode = "wait" | "button" | "ios" | "menu" | "webview" | "done" | "hidden";
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
+const quiet = () => Date.now() - Number(read(LATER) ?? 0) < QUIET_MS;
+
 async function alreadyInstalled() {
   const nav = navigator as Navigator & { getInstalledRelatedApps?: () => Promise<unknown[]> };
   return ((await nav.getInstalledRelatedApps?.().catch(() => [])) ?? []).length > 0;
 }
 
-/** Offers to install the app as soon as the link is opened in a browser. */
+/**
+ * Offers to install the app as soon as the link is opened in a browser. "Later" keeps the
+ * sheet from opening by itself for a while; the bar stays, so it can be opened any time.
+ */
 export function InstallPopup({ classCode }: { classCode: string }) {
   const install = useInstallEvent();
   const ref = useRef<HTMLDialogElement>(null);
@@ -29,37 +34,45 @@ export function InstallPopup({ classCode }: { classCode: string }) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let gone = false;
     (async () => {
-      if (isStandalone() || Date.now() - Number(read(LATER) ?? 0) < QUIET_MS) return setBase("hidden");
+      if (isStandalone()) return setBase("hidden");
       if (isIos()) return setBase("ios");
       if (!/android/i.test(navigator.userAgent)) return; // computers: only when the browser offers it
       if (/; wv\)|FBAN|FBAV|Instagram/i.test(navigator.userAgent)) return setBase("webview");
       if (await alreadyInstalled()) return setBase("hidden");
       // Some browsers never make the offer; then show where the menu option is
-      if (!gone) timer = setTimeout(() => setBase((m) => (m === "wait" ? "menu" : m)), FALLBACK_MS);
+      if (!gone) timer = setTimeout(() => setBase((m) => (m === "wait" ? "menu" : m)), quiet() ? 0 : FALLBACK_MS);
     })();
     return () => { gone = true; clearTimeout(timer); };
   }, []);
 
   const mode: Mode = install && (base === "wait" || base === "menu") ? "button" : base;
-  const open = mode !== "wait" && mode !== "hidden";
+  const active = mode !== "wait" && mode !== "hidden";
   useEffect(() => {
     const d = ref.current;
+    if (!active || !d || d.open || (base !== "done" && quiet())) return;
     // Never cover another open sheet, such as the one for marking a prayer
-    if (open && d && !d.open && !document.querySelector("dialog[open]")) d.showModal();
-  }, [open]);
-  if (!open) return null;
+    if (!document.querySelector("dialog[open]")) d.showModal();
+  }, [active, base]);
+  if (!active) return null;
 
-  const later = () => { write(LATER, String(Date.now())); setBase("hidden"); };
+  const closed = () => { if (mode === "done") setBase("hidden"); else write(LATER, String(Date.now())); };
   const accept = async () => {
     if (!install) return;
     setBusy(true);
     try {
-      if (await runInstall(install)) setBase("done"); else later();
+      if (await runInstall(install)) setBase("done");
+      else { write(LATER, String(Date.now())); ref.current?.close(); }
     } catch { setBase("menu"); } finally { setBusy(false); }
   };
 
   return (
-    <dialog ref={ref} className="sheet rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink" aria-labelledby="install-title" onClose={later}>
+    <>
+    {mode !== "done" && (
+      <button className="flex min-h-12 w-full items-center justify-center gap-2 bg-kasavu-pale px-4 py-2 font-bold text-forest" onClick={() => ref.current?.showModal()}>
+        <Phone /> ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യൂ
+      </button>
+    )}
+    <dialog ref={ref} className="sheet rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink" aria-labelledby="install-title" onClose={closed}>
       <div className="mb-4 flex items-center gap-4">
         <Image src="/icon-192.png" alt="" width={64} height={64} className="rounded-2xl" />
         <div>
@@ -94,5 +107,6 @@ export function InstallPopup({ classCode }: { classCode: string }) {
       )}
       <button className="btn mt-3 w-full text-soft" onClick={() => ref.current?.close()}>{mode === "done" ? "ശരി" : "പിന്നീട് മതി"}</button>
     </dialog>
+    </>
   );
 }

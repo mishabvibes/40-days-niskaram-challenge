@@ -1,5 +1,5 @@
-// Creates tables, first-run settings and the per-minute push cron. Safe to run again.
-//   node --env-file=.env.local scripts/setup-db.mjs [--start 2026-12-11] [--url https://app.example]
+// Creates tables, the first class with its super admin, and the per-minute push cron. Safe to run again.
+//   node --env-file=.env.local scripts/setup-db.mjs [--start 2026-12-11] [--username admin] [--url https://app.example]
 import { randomBytes, randomInt, scryptSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 import postgres from "postgres";
@@ -14,17 +14,24 @@ const sql = postgres(u.href, { ssl: "require", max: 1, onnotice: false });
 await sql.unsafe(readFileSync(new URL("./schema.sql", import.meta.url), "utf8"));
 console.log("schema ok");
 
-const [existing] = await sql`select class_code from settings`;
-if (!existing) {
+const [existing] = await sql`select count(*)::int as n from classes`;
+if (!existing.n) {
   const tomorrow = new Date(Date.now() + 5.5 * 3.6e6 + 864e5).toISOString().slice(0, 10);
   const start = arg("start") ?? tomorrow;
+  const username = arg("username") ?? "admin";
   const code = String(randomInt(100000, 1000000));
   const password = randomBytes(9).toString("base64url");
   const salt = randomBytes(16).toString("base64url");
   const hash = `${salt}.${scryptSync(password + need("SESSION_SECRET"), salt, 32).toString("base64url")}`;
-  await sql`insert into settings (class_code, start_date, admin_hash) values (${code}, ${start}, ${hash})`;
-  console.log(`start date:     ${start}\nclass code:     ${code}\nadmin password: ${password}\n(the password is shown only once)`);
-} else console.log("settings already exist, left unchanged");
+  await sql.begin(async (tx) => {
+    const [t] = await tx`insert into teachers (username, name, password_hash, is_super) values (${username}, 'ഉസ്താദ്', ${hash}, true) returning id`;
+    await tx`insert into classes (teacher_id, class_code, start_date) values (${t.id}, ${code}, ${start})`;
+  });
+  console.log(`start date:     ${start}\nclass code:     ${code}\nusername:       ${username}\nadmin password: ${password}\n(the password is shown only once)`);
+} else {
+  const supers = await sql`select username from teachers where is_super`;
+  console.log(`${existing.n} class(es) already exist, left unchanged. Super admin: ${supers.map((t) => t.username).join(", ")}`);
+}
 
 const url = arg("url");
 if (url) {

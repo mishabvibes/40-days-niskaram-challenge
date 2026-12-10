@@ -4,8 +4,8 @@ import { TOTAL_DAYS } from "@/lib/challenge";
 import { getClass } from "@/lib/data";
 
 export default async function ResultsPage() {
-  await requireAdmin(); // layouts can be skipped by a crafted request, pages cannot
-  const { rows } = await getClass();
+  const { classId } = await requireAdmin(); // layouts can be skipped by a crafted request, pages cannot
+  const { rows } = await getClass(classId);
   const champions = rows.filter((r) => r.stats.keptDays === TOTAL_DAYS);
   return (
     <div className="mx-auto max-w-3xl space-y-4">

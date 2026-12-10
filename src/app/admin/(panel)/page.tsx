@@ -11,8 +11,8 @@ const requestTime = () => Date.now();
 const HEAT = ["#ffffff", "#d3eadd", "#a6d5bc", "#6fbb97", "#379a70", "#0b6b48"];
 
 export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
-  await requireAdmin(); // layouts can be skipped by a crafted request, pages cannot
-  const { rows, settings, today } = await getClass();
+  const { classId } = await requireAdmin(); // layouts can be skipped by a crafted request, pages cannot
+  const { rows, settings, today } = await getClass(classId);
   const now = requestTime();
   const { day: asked } = await searchParams;
   const start = settings.startDate;
@@ -20,7 +20,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   const lastDay = today > endDay(start) ? endDay(start) : today;
 
   if (!rows.length) {
-    return <section className="card mx-auto max-w-xl py-8 text-center"><h2 className="text-2xl font-bold">ആദ്യം കുട്ടികളുടെ പേര് ചേർക്കൂ</h2><p className="mt-2">28 പേരുടെയും ലിസ്റ്റ് ഒരുമിച്ച് പേസ്റ്റ് ചെയ്യാം.</p><Link href="/admin/students" className="btn-main mt-4">പേരുകൾ ചേർക്കൂ</Link></section>;
+    return <section className="card mx-auto max-w-xl py-8 text-center"><h2 className="text-2xl font-bold">ആദ്യം കുട്ടികളുടെ പേര് ചേർക്കൂ</h2><p className="mt-2">എല്ലാവരുടെയും ലിസ്റ്റ് ഒരുമിച്ച് പേസ്റ്റ് ചെയ്യാം.</p><Link href="/admin/students" className="btn-main mt-4">പേരുകൾ ചേർക്കൂ</Link></section>;
   }
   const joined = rows.filter((r) => r.hasPin).length;
   const push = rows.filter((r) => r.hasPush).length;

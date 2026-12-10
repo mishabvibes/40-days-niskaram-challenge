@@ -8,9 +8,9 @@ import { getClass } from "@/lib/data";
 import { shortDate } from "@/lib/times";
 
 export default async function CertificatePage({ params }: PageProps<"/admin/certificate/[id]">) {
-  await requireAdmin();
+  const { classId } = await requireAdmin();
   const { id } = await params;
-  const { rows, settings } = await getClass();
+  const { rows, settings } = await getClass(classId);
   const r = rows.find((x) => x.id === id);
   if (!r) notFound();
   const end = endDay(settings.startDate);

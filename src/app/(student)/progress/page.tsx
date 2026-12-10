@@ -9,7 +9,7 @@ const requestTime = () => Date.now();
 
 export default async function ProgressPage() {
   const { me } = await requireStudent();
-  const [settings, records] = await Promise.all([getSettings(), getRecords(me.id)]);
+  const [settings, records] = await Promise.all([getSettings(me.classId), getRecords(me.id)]);
   const today = currentDay(requestTime(), settings);
   const stats = computeStats(records, settings.startDate, today);
   const rows: [string, number | string][] = [

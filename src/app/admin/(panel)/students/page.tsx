@@ -6,15 +6,15 @@ import { Bell, Chevron, Lock } from "@/components/icons";
 import { getClass } from "@/lib/data";
 
 export default async function StudentsPage() {
-  await requireAdmin(); // layouts can be skipped by a crafted request, pages cannot
-  const { rows, settings } = await getClass();
+  const { classId } = await requireAdmin(); // layouts can be skipped by a crafted request, pages cannot
+  const { rows, settings } = await getClass(classId);
   const roster = [...rows].sort((a, b) => a.roll - b.roll);
   const host = (await headers()).get("host");
   const link = `https://${host}/login?c=${settings.classCode}`;
   const invite = ["🕌 *40 ദിവസം നിസ്കാര ചലഞ്ച്*", "", "ഈ ലിങ്ക് തുറന്ന് നിങ്ങളുടെ പേര് തിരഞ്ഞെടുത്ത് 4 അക്ക PIN ഇടൂ:", link, "", `ക്ലാസ് കോഡ്: ${settings.classCode}`, "", "📲 ആപ്പ് ആയി ഇൻസ്റ്റാൾ ചെയ്ത് അറിയിപ്പ് ഓൺ ആക്കാൻ മറക്കരുത്.", "iPhone: Safari → Share → Add to Home Screen"].join("\n");
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <AddStudents empty={!rows.length} />
+      <AddStudents classId={classId} empty={!rows.length} />
       {rows.length > 0 && (
         <>
           <section className="card space-y-2"><h2 className="text-lg font-bold">രക്ഷിതാക്കൾക്ക് ലിങ്ക്</h2><p className="break-all rounded-xl bg-mist px-3 py-2">{link}</p><ShareText text={invite} label="WhatsApp-ൽ അയക്കൂ" /></section>

@@ -15,16 +15,19 @@ function authorized(req: Request) {
   return given.length === want.length && timingSafeEqual(given, want);
 }
 
-type Phone = Sub & { name: string };
+/** shared: the phone also has a child in another class */
+type Phone = Sub & { name: string; shared: boolean };
 
-async function recipients(e: PushEvent): Promise<Phone[]> {
+async function recipients(classId: number, e: PushEvent): Promise<Phone[]> {
   const sql = db();
+  const shared = sql`exists(select 1 from push_subs q join students o on o.id = q.student_id and o.active
+    where q.endpoint = p.endpoint and o.class_id <> ${classId}) as shared`;
   if (e.kind === "adhan") {
-    return sql<Phone[]>`select endpoint, p256dh, p.auth, name from push_subs p join students s on s.id = student_id and active order by roll`;
+    return sql<Phone[]>`select endpoint, p256dh, p.auth, name, ${shared} from push_subs p join students s on s.id = student_id and active and class_id = ${classId} order by roll`;
   }
   const prayers = e.prayer ? [e.prayer] : [...PRAYERS];
   return sql<Phone[]>`
-    select endpoint, p256dh, p.auth, name from push_subs p join students s on s.id = student_id and active
+    select endpoint, p256dh, p.auth, name, ${shared} from push_subs p join students s on s.id = student_id and active and class_id = ${classId}
     where (select count(*) from records r where r.student_id = s.id and r.day = ${e.day}::date
       and r.prayer = any(${prayers}::text[])) < ${prayers.length} order by roll`;
 }
@@ -40,24 +43,38 @@ function compose(e: PushEvent, names: string[], endClock: string) {
     : { title: `⏳ ${p} സമയം തീരാറായി`, body: `${who} — നിസ്കരിച്ചോ? ഇനി ${REMIND_BEFORE_MIN} മിനിറ്റിൽ താഴെ മാത്രം.`, url: `/?p=${e.prayer}` };
 }
 
-export async function POST(req: Request) {
-  if (!authorized(req)) return new Response("Unauthorized", { status: 401 });
-  const settings = await getSettings();
+async function tick(classId: number, now: number) {
+  const settings = await getSettings(classId);
   const done = [];
-  for (const e of dueEvents(Date.now(), settings.startDate, settings)) {
+  for (const e of dueEvents(now, settings.startDate, settings)) {
     const end = e.prayer ? clock(prayerWindows(e.day, settings)[e.prayer].end) : "";
     const sample = compose(e, ["…"], end);
     // Claiming the key first makes overlapping or repeated ticks harmless.
     const claimed = await db()`
-      insert into notif_log (key, title, body) values (${e.key}, ${sample.title}, ${sample.body})
+      insert into notif_log (class_id, key, title, body) values (${classId}, ${e.key}, ${sample.title}, ${sample.body})
       on conflict do nothing returning key`;
     if (!claimed.length) continue;
-    const jobs = groupByPhone(await recipients(e)).map(({ sub, names }) => ({
-      sub, message: { ...compose(e, names, end), tag: e.prayer ?? "report" },
-    }));
+    const phones = await recipients(classId, e);
+    const shared = new Set(phones.filter((p) => p.shared).map((p) => p.endpoint));
+    const jobs = groupByPhone(phones).map(({ sub, names }) => {
+      const tag = e.prayer ?? "report";
+      // A reminder names the children, so one class's must not replace another's on the same phone
+      const own = e.kind !== "adhan" && shared.has(sub.endpoint);
+      return { sub, message: { ...compose(e, names, end), tag: own ? `${tag}:${classId}` : tag } };
+    });
     const result = await sendAll(jobs, 20 * 60);
-    await db()`update notif_log set sent = ${result.sent}, failed = ${result.failed} where key = ${e.key}`;
-    done.push({ key: e.key, ...result });
+    await db()`update notif_log set sent = ${result.sent}, failed = ${result.failed} where class_id = ${classId} and key = ${e.key}`;
+    done.push({ classId, key: e.key, ...result });
   }
-  return Response.json({ ok: true, done });
+  return done;
+}
+
+export async function POST(req: Request) {
+  if (!authorized(req)) return new Response("Unauthorized", { status: 401 });
+  const now = Date.now();
+  const classes = await db()<{ id: number }[]>`select id from classes order by id`;
+  // Side by side, so one class's trouble doesn't hold up the others
+  const results = await Promise.allSettled(classes.map((c) => tick(c.id, now)));
+  results.forEach((r, i) => { if (r.status === "rejected") console.error("tick failed for class", classes[i].id, r.reason); });
+  return Response.json({ ok: results.every((r) => r.status === "fulfilled"), done: results.flatMap((r) => (r.status === "fulfilled" ? r.value : [])) });
 }

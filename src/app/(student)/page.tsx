@@ -11,7 +11,7 @@ const requestTime = () => Date.now();
 
 export default async function TodayPage({ searchParams }: PageProps<"/">) {
   const { me } = await requireStudent();
-  const [settings, records, { p }] = await Promise.all([getSettings(), getRecords(me.id), searchParams]);
+  const [settings, records, { p }] = await Promise.all([getSettings(me.classId), getRecords(me.id), searchParams]);
   const now = requestTime();
   const today = currentDay(now, settings);
   const n = dayNumber(settings.startDate, today);

@@ -33,12 +33,13 @@ export function AdminNav() {
   );
 }
 
-const Note = ({ r }: { r: Result | null }) => r && <p role="status" className={`rounded-xl px-4 py-3 font-semibold ${r.ok ? "bg-leaf text-white" : "bg-missed text-white"}`}>{r.message}</p>;
+export const Note = ({ r }: { r: Result | null }) => r && <p role="status" className={`rounded-xl px-4 py-3 font-semibold ${r.ok ? "bg-leaf text-white" : "bg-missed text-white"}`}>{r.message}</p>;
 
 export function LoginForm() {
   const [r, action, busy] = useActionState(adminLogin, null);
   return (
     <form action={action} className="card space-y-4">
+      <label className="block"><span className="font-semibold">യൂസർനെയിം</span><input name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={30} required className="field mt-1" /></label>
       <label className="block"><span className="font-semibold">പാസ്‌വേഡ്</span><input name="password" type="password" autoComplete="current-password" required className="field mt-1" /></label>
       <Note r={r} />
       <button className="btn-main w-full" disabled={busy}>ലോഗിൻ ചെയ്യൂ</button>
@@ -46,12 +47,13 @@ export function LoginForm() {
   );
 }
 
-export function AddStudents({ empty }: { empty: boolean }) {
+export function AddStudents({ classId, empty }: { classId: number; empty: boolean }) {
   const [r, action, busy] = useActionState(addStudents, null);
   return (
     <details className="card" open={empty}>
       <summary className="cursor-pointer font-head text-lg font-bold">കുട്ടികളെ ചേർക്കൂ</summary>
       <form action={action} className="mt-3 space-y-3">
+        <input type="hidden" name="classId" value={classId} />
         <label className="block"><span>ഒരു വരിയിൽ ഒരു പേര്. WhatsApp-ൽ നിന്ന് ലിസ്റ്റ് മുഴുവനായി പേസ്റ്റ് ചെയ്യാം.</span>
           <textarea name="names" rows={8} required className="field mt-2" placeholder={"1. മുഹമ്മദ് ...\n2. ഫാത്തിമ ..."} /></label>
         <Note r={r} />
@@ -134,10 +136,11 @@ export function MarkTable({ rows, open }: { rows: (MarkRow & { day: string; stud
   );
 }
 
-export function BroadcastForm() {
+export function BroadcastForm({ classId }: { classId: number }) {
   const [r, action, busy] = useActionState(broadcast, null);
   return (
     <form action={action} className="card space-y-3">
+      <input type="hidden" name="classId" value={classId} />
       <label className="block">തലക്കെട്ട്<input name="title" required maxLength={80} className="field mt-1" /></label>
       <label className="block">സന്ദേശം<textarea name="body" required maxLength={300} rows={4} className="field mt-1" /></label>
       <fieldset className="space-y-1">
@@ -152,12 +155,13 @@ export function BroadcastForm() {
 }
 
 export function SettingsForm({ s, places, times }: {
-  s: { className: string; classCode: string; startDate: string; place: string; offsets: Offsets; editDays: number; showLeaderboard: boolean; allowExcused: boolean };
+  s: { classId: number; className: string; classCode: string; startDate: string; place: string; offsets: Offsets; editDays: number; showLeaderboard: boolean; allowExcused: boolean };
   places: string[]; times: { key: Prayer | "sunrise"; label: string; time: string }[];
 }) {
   const [r, action, busy] = useActionState(saveSettings, null);
   return (
     <form action={action} className="space-y-4">
+      <input type="hidden" name="classId" value={s.classId} />
       {/* Remount after a save: React resets selects to their first default otherwise */}
       <Fragment key={JSON.stringify(s)}>
       <section className="card space-y-3">
@@ -186,11 +190,12 @@ export function SettingsForm({ s, places, times }: {
   );
 }
 
-export function PasswordForm() {
+export function PasswordForm({ username }: { username: string }) {
   const [r, action, busy] = useActionState(changeAdminPassword, null);
   return (
     <form action={action} className="card space-y-3">
-      <h2 className="text-lg font-bold">അഡ്മിൻ പാസ്‌വേഡ് മാറ്റൂ</h2>
+      <h2 className="text-lg font-bold">നിങ്ങളുടെ പാസ്‌വേഡ് മാറ്റൂ</h2>
+      <p className="text-soft">യൂസർനെയിം: <b className="text-ink">{username}</b></p>
       <label className="block">ഇപ്പോഴത്തെ പാസ്‌വേഡ്<input name="current" type="password" autoComplete="current-password" required className="field mt-1" /></label>
       <label className="block">പുതിയ പാസ്‌വേഡ്<input name="next" type="password" autoComplete="new-password" minLength={8} required className="field mt-1" /></label>
       <Note r={r} />

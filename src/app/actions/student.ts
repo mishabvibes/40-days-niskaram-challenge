@@ -17,7 +17,8 @@ export async function enterClass(code: string): Promise<Result> {
   if (typeof code !== "string" || !/^\d{6}$/.test(code)) return no("6 അക്ക കോഡ് നൽകൂ.");
   const key = `class:${await auth.clientIp()}`;
   if (!(await auth.allowAttempt(key, 30))) return no(TOO_MANY);
-  if ((await getSettings()).classCode !== code) return no("ക്ലാസ് കോഡ് ശരിയല്ല. ഗ്രൂപ്പിൽ നോക്കൂ.");
+  const [found] = await db()`select 1 from classes where class_code = ${code}`;
+  if (!found) return no("ക്ലാസ് കോഡ് ശരിയല്ല. ഗ്രൂപ്പിൽ നോക്കൂ.");
   await auth.clearAttempts(key);
   await auth.grantClass(code);
   revalidatePath("/login");
@@ -27,11 +28,12 @@ export async function enterClass(code: string): Promise<Result> {
 /** First sign-in creates the PIN; later ones must match it. */
 export async function signIn(id: string, pin: string, creating: boolean): Promise<Result> {
   if (!isId(id) || !isPin(pin)) return no("4 അക്ക PIN നൽകൂ.");
-  if (!(await auth.hasClassAccess())) return no("ക്ലാസ് കോഡ് വീണ്ടും നൽകൂ.");
+  const granted = await auth.grantedClass();
+  if (!granted) return no("ക്ലാസ് കോഡ് വീണ്ടും നൽകൂ.");
   const key = `pin:${id}`;
   if (!(await auth.allowAttempt(key, 5))) return no(TOO_MANY);
   const [s] = await db()<{ id: string; pinHash: string | null; pinVersion: number }[]>`
-    select id, pin_hash as "pinHash", pin_version as "pinVersion" from students where id = ${id} and active`;
+    select id, pin_hash as "pinHash", pin_version as "pinVersion" from students where id = ${id} and active and class_id = ${granted.id}`;
   if (!s) return no("പേര് കണ്ടെത്തിയില്ല.");
   if (creating) {
     const hash = await auth.hashSecret(pin);
@@ -51,9 +53,10 @@ export async function markPrayer(studentId: string, day: string, prayer: string,
   const session = await auth.getSession();
   if (!session) return no("വീണ്ടും ലോഗിൻ ചെയ്യൂ.");
   // The screen names the child it shows, so a switch in another tab can't misfile a mark.
-  if (!session.all.some((s) => s.id === studentId)) return no("വീണ്ടും ലോഗിൻ ചെയ്യൂ.");
+  const child = session.all.find((s) => s.id === studentId);
+  if (!child) return no("വീണ്ടും ലോഗിൻ ചെയ്യൂ.");
   if (!isDay(day) || !isPrayer(prayer) || (status !== null && !isStatus(status))) return no("തെറ്റായ വിവരം.");
-  const error = markError(await getSettings(), Date.now(), day, prayer, status);
+  const error = markError(await getSettings(child.classId), Date.now(), day, prayer, status);
   if (error) return no(error);
   // A mark the teacher set stays until the teacher clears it.
   const saved = status === null

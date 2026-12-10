@@ -4,8 +4,8 @@ import { requireStudent } from "@/lib/auth";
 import { getSettings } from "@/lib/data";
 
 export default async function StudentLayout({ children }: { children: React.ReactNode }) {
-  await requireStudent();
-  const { showLeaderboard, classCode } = await getSettings();
+  const { me } = await requireStudent();
+  const { showLeaderboard, classCode } = await getSettings(me.classId);
   return (
     <>
       <InstallPopup classCode={classCode} />

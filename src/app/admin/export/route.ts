@@ -1,4 +1,4 @@
-import { isAdmin } from "@/lib/auth";
+import { getAdmin } from "@/lib/auth";
 import { PRAYERS, challengeDays } from "@/lib/challenge";
 import { getClass } from "@/lib/data";
 
@@ -10,8 +10,9 @@ const cell = (v: string | number) => {
 };
 
 export async function GET() {
-  if (!(await isAdmin())) return new Response("Unauthorized", { status: 401 });
-  const { rows, settings, today } = await getClass();
+  const admin = await getAdmin();
+  if (!admin) return new Response("Unauthorized", { status: 401 });
+  const { rows, settings, today } = await getClass(admin.classId);
   const days = challengeDays(settings.startDate).filter((d) => d <= today);
   const head = ["Rank", "Roll", "Name", "Points", "Days kept", "Perfect days", "Best streak", "On time", "Qada", "Missed", "Excused", "Not marked", ...days];
   const body = rows.map((r) => [
@@ -21,5 +22,5 @@ export async function GET() {
   ]);
   const csv = "﻿" + [head, ...body].map((r) => r.map(cell).join(",")).join("\r\n") +
     '\r\n\r\n"Fajr Dhuhr Asr Maghrib Isha: S = on time, Q = qada, X = missed, E = excused, . = not marked"\r\n';
-  return new Response(csv, { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="niskaram-40-${today}.csv"`, "cache-control": "no-store" } });
+  return new Response(csv, { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="niskaram-40-class${settings.classId}-${today}.csv"`, "cache-control": "no-store" } });
 }

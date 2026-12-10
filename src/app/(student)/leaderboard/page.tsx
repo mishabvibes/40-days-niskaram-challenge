@@ -7,7 +7,7 @@ const TOP = 10;
 
 export default async function LeaderboardPage() {
   const { me } = await requireStudent();
-  const { rows, settings } = await getClass();
+  const { rows, settings } = await getClass(me.classId);
   if (!settings.showLeaderboard) redirect("/");
   const scored = rows.filter((r) => r.stats.points > 0);
   // Only the leading places are shown, so no child is displayed at the bottom of a list.

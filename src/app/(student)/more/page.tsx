@@ -18,7 +18,7 @@ const RULES = [
 
 export default async function MorePage() {
   const { me, all } = await requireStudent();
-  const settings = await getSettings();
+  const settings = await getSettings(me.classId);
   return (
     <>
       <Header title="കൂടുതൽ" sub={settings.className} />

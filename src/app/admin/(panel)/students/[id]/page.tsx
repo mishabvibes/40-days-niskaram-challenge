@@ -9,9 +9,9 @@ import { prayerWindows, shortDate } from "@/lib/times";
 const requestTime = () => Date.now();
 
 export default async function StudentPage({ params }: PageProps<"/admin/students/[id]">) {
-  await requireAdmin(); // layouts can be skipped by a crafted request, pages cannot
+  const { classId } = await requireAdmin(); // layouts can be skipped by a crafted request, pages cannot
   const { id } = await params;
-  const { rows, settings, today } = await getClass();
+  const { rows, settings, today } = await getClass(classId);
   const r = rows.find((x) => x.id === id);
   if (!r) notFound();
   const now = requestTime();
